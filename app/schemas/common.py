@@ -44,10 +44,9 @@ class ErrorResponse(BaseModel):
 
 
 class LoanCreate(ReadSchema):
-    """Payload used to check out one copy of a book."""
+    """Payload used to check out one copy as the authenticated reader."""
 
     book_id: int = Field(gt=0, examples=[1])
-    user_id: int = Field(gt=0, examples=[1])
 
 
 class LoanRead(ReadSchema):

@@ -4,8 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
+from app.core.auth import require_role
 from app.core.pagination import get_pagination
+from app.models import User
 from app.repositories.dependencies import get_author_service, get_book_service
+from app.schemas.auth import UserRole
 from app.schemas.authors import AuthorCreate, AuthorPage, AuthorRead, AuthorUpdate
 from app.schemas.books import BookRead
 from app.schemas.common import ErrorResponse, PageParams
@@ -14,11 +17,16 @@ from app.services.books import BookService
 
 router = APIRouter(prefix="/authors", tags=["authors"])
 AuthorRepo = Annotated[AuthorService, Depends(get_author_service)]
+Librarian = Annotated[User, Depends(require_role(UserRole.LIBRARIAN))]
 BookRepo = Annotated[BookService, Depends(get_book_service)]
 Pagination = Annotated[PageParams, Depends(get_pagination)]
 NOT_FOUND = {"model": ErrorResponse, "description": "Author not found"}
 CONFLICT = {"model": ErrorResponse, "description": "Duplicate author or author still has books"}
 INVALID = {"model": ErrorResponse, "description": "Request or query validation failed"}
+AUTH_ERRORS = {
+    401: {"model": ErrorResponse, "description": "Authentication required"},
+    403: {"model": ErrorResponse, "description": "Librarian role required"},
+}
 
 
 @router.get(
@@ -57,9 +65,9 @@ def get_author(author_id: int, repository: AuthorRepo) -> dict[str, object]:
     response_model=AuthorRead,
     status_code=status.HTTP_201_CREATED,
     summary="Create an author",
-    responses={409: CONFLICT, 422: INVALID},
+    responses={**AUTH_ERRORS, 409: CONFLICT, 422: INVALID},
 )
-def create_author(payload: AuthorCreate, repository: AuthorRepo) -> dict[str, object]:
+def create_author(payload: AuthorCreate, repository: AuthorRepo, _: Librarian) -> dict[str, object]:
     """Create an author and return the public representation."""
 
     return repository.create(payload)
@@ -71,12 +79,13 @@ def create_author(payload: AuthorCreate, repository: AuthorRepo) -> dict[str, ob
     status_code=status.HTTP_200_OK,
     summary="Partially update an author",
     description="Only fields explicitly provided by the client are updated.",
-    responses={404: NOT_FOUND, 409: CONFLICT, 422: INVALID},
+    responses={**AUTH_ERRORS, 404: NOT_FOUND, 409: CONFLICT, 422: INVALID},
 )
 def update_author(
     author_id: int,
     payload: AuthorUpdate,
     repository: AuthorRepo,
+    _: Librarian,
 ) -> dict[str, object]:
     """Apply only the fields included in the PATCH request."""
 
@@ -89,9 +98,9 @@ def update_author(
     response_class=Response,
     response_model=None,
     summary="Delete an author",
-    responses={404: NOT_FOUND, 409: CONFLICT, 422: INVALID},
+    responses={**AUTH_ERRORS, 404: NOT_FOUND, 409: CONFLICT, 422: INVALID},
 )
-def delete_author(author_id: int, repository: AuthorRepo) -> Response:
+def delete_author(author_id: int, repository: AuthorRepo, _: Librarian) -> Response:
     """Delete an author that has no related books; return an empty 204."""
 
     repository.delete(author_id)

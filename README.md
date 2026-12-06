@@ -19,6 +19,7 @@ Requirements: Python 3.11+ and Docker Compose (or an existing PostgreSQL 15+ ser
 
 ```powershell
 docker compose up -d db
+Copy-Item .env.example .env  # one time; replace SECRET_KEY with a unique random value
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
@@ -67,3 +68,36 @@ for fast contract and migration checks; it is not a replacement for PostgreSQL a
 - Lab 6 React branches: `lab-6a/hooks`, `lab-6b/router-forms`.
 - Lab 7 in-memory API branch: `lab-7/api`.
 - Lab 8 branches: `lab-8a/schema`, `lab-8b/orm`.
+
+## Lab 9: authentication and authorization
+
+The API adds member registration, OAuth2 password login, access/refresh JWT pairs,
+`/auth/me`, role checks, private loan ownership and explicit CORS origins. Passwords use bcrypt;
+the JWT payload contains only `sub`, `role`, `exp`, `iat` and `type`. `SECRET_KEY` is required from
+the environment and has no application default.
+
+```powershell
+Copy-Item .env.example .env
+# Replace SECRET_KEY in .env with a unique random value of at least 32 bytes.
+docker compose up -d db
+python -m pip install -r requirements.txt
+$env:DATABASE_URL = "postgresql+psycopg://booknest:booknest@localhost:5432/booknest"
+alembic upgrade head
+uvicorn app.main:app --reload
+npm run dev
+```
+
+Register a member at `/register`; then log in at `/login`. Every self-registration gets the
+`member` role. To promote a registered account for a local librarian demonstration, run this
+statement in the BookNest database:
+
+```sql
+UPDATE users SET role = 'librarian' WHERE email = 'your-email@example.test';
+```
+
+Restart the session by logging out and in again so the client loads the new server-side role.
+The migration deliberately leaves pre-Lab-9 accounts inactive because they have no known
+credentials; create a new account or reset its password through a trusted administrative process.
+See [docs/security-review.md](docs/security-review.md) for the code-linked security review and
+authorization matrix. `npm run build` builds the client; the backend contract and migration checks
+are in `pytest -q`.

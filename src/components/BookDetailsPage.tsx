@@ -8,6 +8,7 @@ import { EmptyState } from './EmptyState';
 import { ErrorBox } from './ErrorBox';
 import { Spinner } from './Spinner';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../app/contextHooks';
 
 export interface BookDetailsPageProps {
   book: Book | null;
@@ -40,6 +41,7 @@ export function BookDetailsPage({
   isWishlisted,
   onToggleWishlist
 }: BookDetailsPageProps) {
+  const { user } = useAuth();
   const [details, setDetails] = useState<Book | null>(book);
   const [editionCount, setEditionCount] = useState<number | null>(null);
   const [status, setStatus] = useState<RequestStatus>(workKey ? 'loading' : book ? 'success' : 'empty');
@@ -99,7 +101,7 @@ export function BookDetailsPage({
         </p>
         {workKey && <a href={details.externalUrl} rel="noopener noreferrer" target="_blank">Открыть на Open Library</a>}
         {editionCount !== null && <p>Изданий: {editionCount}</p>}
-        {details.source === 'local' && <Link to={`/books/${details.id}/edit`}>Редактировать книгу</Link>}
+        {details.source === 'local' && user?.role === 'librarian' && <Link to={`/books/${details.id}/edit`}>Редактировать книгу</Link>}
         <Button aria-pressed={isWishlisted} onClick={() => onToggleWishlist(details)} type="button">
           {isWishlisted ? 'Убрать из списка' : 'Хочу прочитать'}
         </Button>

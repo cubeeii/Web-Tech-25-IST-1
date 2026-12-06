@@ -4,19 +4,27 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
+from app.core.auth import require_role
 from app.core.pagination import get_pagination
+from app.models import User
 from app.repositories.dependencies import get_book_service
+from app.schemas.auth import UserRole
 from app.schemas.books import BookCreate, BookPage, BookRead, BookUpdate, Genre, Sort
 from app.schemas.common import ErrorResponse, PageParams
 from app.services.books import BookService
 
 router = APIRouter(prefix="/books", tags=["books"])
 BookRepo = Annotated[BookService, Depends(get_book_service)]
+Librarian = Annotated[User, Depends(require_role(UserRole.LIBRARIAN))]
 Pagination = Annotated[PageParams, Depends(get_pagination)]
 ERROR_RESPONSES = {
     404: {"model": ErrorResponse, "description": "Book or referenced author not found"},
     409: {"model": ErrorResponse, "description": "ISBN already exists"},
     422: {"model": ErrorResponse, "description": "Request or query validation failed"},
+}
+AUTH_ERRORS = {
+    401: {"model": ErrorResponse, "description": "Authentication required"},
+    403: {"model": ErrorResponse, "description": "Librarian role required"},
 }
 
 
@@ -65,12 +73,13 @@ def get_book(book_id: int, repository: BookRepo) -> dict[str, object]:
         "Creates a book after Pydantic validation; ISBN values must be valid ISBN-10 or ISBN-13."
     ),
     responses={
+        **AUTH_ERRORS,
         404: ERROR_RESPONSES[404],
         409: ERROR_RESPONSES[409],
         422: ERROR_RESPONSES[422],
     },
 )
-def create_book(payload: BookCreate, repository: BookRepo) -> dict[str, object]:
+def create_book(payload: BookCreate, repository: BookRepo, _: Librarian) -> dict[str, object]:
     """Create and return the new public book representation."""
 
     return repository.create(payload)
@@ -83,6 +92,7 @@ def create_book(payload: BookCreate, repository: BookRepo) -> dict[str, object]:
     summary="Partially update a book",
     description="Only request fields explicitly provided by the client are changed.",
     responses={
+        **AUTH_ERRORS,
         404: ERROR_RESPONSES[404],
         409: ERROR_RESPONSES[409],
         422: ERROR_RESPONSES[422],
@@ -92,6 +102,7 @@ def update_book(
     book_id: int,
     payload: BookUpdate,
     repository: BookRepo,
+    _: Librarian,
 ) -> dict[str, object]:
     """Apply only explicitly sent fields and return the updated book."""
 
@@ -104,9 +115,9 @@ def update_book(
     response_class=Response,
     response_model=None,
     summary="Delete a book",
-    responses={404: ERROR_RESPONSES[404], 422: ERROR_RESPONSES[422]},
+    responses={**AUTH_ERRORS, 404: ERROR_RESPONSES[404], 422: ERROR_RESPONSES[422]},
 )
-def delete_book(book_id: int, repository: BookRepo) -> Response:
+def delete_book(book_id: int, repository: BookRepo, _: Librarian) -> Response:
     """Delete a book and return an empty 204 response."""
 
     repository.delete(book_id)

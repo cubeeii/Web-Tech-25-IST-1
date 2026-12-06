@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
+from app.models import Loan
 from app.repositories.loans import LoanRepository
 
 
@@ -56,4 +57,37 @@ class LoanService:
             "loaned_at": loan.loaned_at,
             "due_at": loan.due_at,
             "returned_at": loan.returned_at,
+        }
+
+    def list_all(self) -> list[Loan]:
+        return self._loans.list()
+
+    def list_for_user(self, user_id: int) -> list[Loan]:
+        return self._loans.list_for_user(user_id)
+
+    def return_loan(self, loan_id: int) -> dict[str, Any]:
+        loan = self._loans.get(loan_id)
+        if loan is None:
+            raise ApiError(404, "loan_not_found", "Loan not found")
+        if loan.returned_at is not None:
+            raise ApiError(409, "loan_already_returned", "This loan has already been returned")
+        returned_at = datetime.now(timezone.utc)
+        try:
+            book_id = self._loans.mark_returned(loan_id, returned_at)
+            if book_id is None:
+                self._session.rollback()
+                raise ApiError(409, "loan_already_returned", "This loan has already been returned")
+            self._loans.increment_available(book_id)
+            self._session.commit()
+        except Exception:
+            self._session.rollback()
+            raise
+        loan.returned_at = returned_at
+        return {
+            "id": loan.id,
+            "book_id": loan.book_id,
+            "user_id": loan.user_id,
+            "loaned_at": loan.loaned_at,
+            "due_at": loan.due_at,
+            "returned_at": returned_at,
         }

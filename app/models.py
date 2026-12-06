@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -121,6 +122,7 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         UniqueConstraint("email", name="uq_users_email"),
+        CheckConstraint("role IN ('member', 'librarian')", name="ck_users_role"),
         CheckConstraint("length(email) >= 5 AND email LIKE '%@%.%'", name="ck_users_email"),
         CheckConstraint("length(trim(full_name)) >= 2", name="ck_users_full_name"),
     )
@@ -128,6 +130,15 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    password_hash: Mapped[str] = mapped_column(
+        String(255), nullable=False, server_default="!"
+    )
+    role: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="member", server_default="member"
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -187,3 +198,4 @@ class Loan(Base):
 
 Index("ix_books_author_year", Book.author_id, Book.published_year.desc())
 Index("uq_authors_name_lower", func.lower(Author.name), unique=True)
+Index("uq_users_email_lower", func.lower(User.email), unique=True)
