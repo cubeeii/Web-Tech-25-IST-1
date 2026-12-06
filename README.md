@@ -1,4 +1,4 @@
-# BookNest — лабораторная работа №6 (W7–W8)
+# BookNest — лабораторные работы №6 и №7
 
 Клиентское SPA каталога книг. Исходная основа взята из ветки `lab-5/react` репозитория Web-Tech-25-IST-1.
 
@@ -50,5 +50,32 @@ Production build: `npm run build`. Проверка ESLint: `npm run lint`.
 
 - `lab-6a/hooks` — API-адаптер, хуки и контексты.
 - `lab-6b/router-forms` — маршруты, страницы, фильтры URL и формы.
+- `lab-7/api` — FastAPI REST API книг и авторов, контракты Pydantic,
+  in-memory repositories, CRUD, фильтрация, пагинация и OpenAPI.
 
-Рабочая ветка для продолжения — `lab-6b/router-forms`.
+## Лабораторная №7: Backend API
+
+API запускается отдельно от React-клиента. Требуется Python 3.11+.
+
+```bash
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+- Swagger UI: `http://127.0.0.1:8000/docs`; ReDoc: `/redoc`.
+- Проверка: `http://127.0.0.1:8000/health`.
+- Контракт: [`docs/openapi.json`](docs/openapi.json); спецификация: [`docs/api-design.md`](docs/api-design.md).
+- Коллекция запросов и сценарии демонстрации: [`docs/lab7/README.md`](docs/lab7/README.md) и [`docs/lab7/booknest-api.postman_collection.json`](docs/lab7/booknest-api.postman_collection.json).
+- Команды проверок: `pytest -q`, `ruff check app tests scripts`.
+- Перегенерация OpenAPI: `python scripts/export_openapi.py`.
+
+Хранилище лабораторной №7 in-memory: оно заполняется двумя демонстрационными
+авторами и книгами на старте и сбрасывается при перезапуске. React-клиент из ЛР6
+сохраняет собственный адаптер Open Library/localStorage и пока не подключён к API;
+это соответствует условию ЛР7, где клиент не требуется подключать.
+
+Рабочая ветка для React части — `lab-6b/router-forms`; backend разработан отдельно
+в `lab-7/api`.

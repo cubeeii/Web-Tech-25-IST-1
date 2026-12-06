@@ -1,0 +1,47 @@
+{
+  "info": {
+    "_postman_id": "0d557518-d7ad-46f4-9f10-b7b485cf7a80",
+    "name": "BookNest API — Lab 7",
+    "description": "CRUD, validation and HTTP status scenarios for the in-memory FastAPI service. Start uvicorn at localhost:8000 first.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "bookId", "value": "1" },
+    { "key": "authorId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Health and reads",
+      "item": [
+        { "name": "Health 200", "request": { "method": "GET", "url": "{{baseUrl}}/health" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 health', () => pm.response.to.have.status(200));"] } }] },
+        { "name": "Books filtered and paginated", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/books?q=clean&genre=technology&available_only=true&page=1&size=10&sort=-title" } },
+        { "name": "Book detail 200", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/books/{{bookId}}" } },
+        { "name": "Book detail 404", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/books/999999" } },
+        { "name": "Authors paginated", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/authors?page=1&size=10" } },
+        { "name": "Author books", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/authors/{{authorId}}/books" } }
+      ]
+    },
+    {
+      "name": "Book CRUD and error codes",
+      "item": [
+        {
+          "name": "Create book 201 (stores bookId)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 created', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('bookId', pm.response.json().id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Postman Demo Book\",\n  \"author_id\": 1,\n  \"isbn\": \"9780135957059\",\n  \"genre\": \"technology\",\n  \"published_year\": 2019,\n  \"pages\": 352,\n  \"available\": true\n}" }, "url": "{{baseUrl}}/api/v1/books" }
+        },
+        { "name": "Duplicate ISBN 409", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Duplicate Demo\",\n  \"author_id\": 1,\n  \"isbn\": \"9780135957059\",\n  \"genre\": \"technology\",\n  \"published_year\": 2019,\n  \"pages\": 100\n}" }, "url": "{{baseUrl}}/api/v1/books" } },
+        { "name": "Invalid pages 422", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Invalid Demo\",\n  \"author_id\": 1,\n  \"isbn\": \"9780135957066\",\n  \"genre\": \"technology\",\n  \"published_year\": 2019,\n  \"pages\": 0\n}" }, "url": "{{baseUrl}}/api/v1/books" } },
+        { "name": "PATCH available", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"available\": false\n}" }, "url": "{{baseUrl}}/api/v1/books/{{bookId}}" } },
+        { "name": "Delete book 204", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/books/{{bookId}}" } }
+      ]
+    },
+    {
+      "name": "Author CRUD",
+      "item": [
+        { "name": "Create author 201", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Postman Demo Author\",\n  \"biography\": \"Created from the Lab 7 request collection.\",\n  \"birth_year\": 1980,\n  \"nationality\": \"Canadian\"\n}" }, "url": "{{baseUrl}}/api/v1/authors" } },
+        { "name": "Delete author with books 409", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/authors/1" } }
+      ]
+    }
+  ]
+}
