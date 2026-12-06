@@ -1,81 +1,69 @@
-# BookNest — лабораторные работы №6 и №7
+# BookNest
 
-Клиентское SPA каталога книг. Исходная основа взята из ветки `lab-5/react` репозитория Web-Tech-25-IST-1.
+BookNest is a React + TypeScript catalog and FastAPI backend. Lab 6 adds SPA routing and validated
+forms, Lab 7 defines the REST contract, and Lab 8 adds a normalized PostgreSQL schema, SQLAlchemy
+repositories/services, and reversible Alembic migrations.
 
-## Запуск
+## React client
 
-```bash
+```powershell
 npm install
 npm run dev
 ```
 
-Production build: `npm run build`. Проверка ESLint: `npm run lint`.
+Production build: `npm run build`. ESLint: `npm run lint`.
 
-## Реализовано
+## Backend setup
 
-- Слои `app/`, `pages/`, `features/`, `shared/`, `api/` внутри `src/`.
-- Вложенные маршруты, общий layout, активная навигация, заглушка 404 и `RequireAuth` для списка желаемого.
-- Страницы `/books`, `/books/:bookId`, `/books/new`, `/books/:bookId/edit`, `/wishlist`, `/login`.
-- Фильтр, поиск, сортировка, наличие и страница каталога сериализуются в query-параметры URL.
-- Запросы Open Library изолированы в `src/api/`; собственные `useFetch`, `useBooks`, `useDebounce`, `useCatalogSearch`.
-- `ThemeContext` и демонстрационный `AuthContext`; данные книг и списков не прокидываются через Context.
-- Общая форма создания/редактирования с React Hook Form и единой Zod-схемой: название, автор, год, жанр, ISBN, подтверждение ISBN, страницы, рейтинг и наличие.
-- Поле подтверждения ISBN сравнивается с ISBN межполевым правилом. Ошибки связаны с полями через `aria-describedby`, `aria-invalid` и `role="alert"`.
-- Во время отправки кнопка блокируется. После сохранения выполняется переход на страницу записи.
-- Запросы в эффектах отменяются в cleanup; фильтр и поиск не вызывают `fetch` из компонентов.
+Requirements: Python 3.11+ and Docker Compose (or an existing PostgreSQL 15+ server).
 
-## Локальная реализация ответов API
-
-В репозитории нет CRUD backend для BookNest: Open Library предоставляет поиск и чтение, но не создание/редактирование пользовательских книг. `src/api/catalog.ts` содержит типизированный локальный адаптер с хранением созданных книг в `localStorage`, чтобы работали все сценарии формы.
-
-- Название `Серверная ошибка` возвращает тестовый ответ `422` с ошибками полей «Название» и «Автор».
-- Повтор существующего названия возвращает `409` на поле «Название».
-- Остальные неожиданные ошибки формы выводятся общим сообщением.
-- Вход — демонстрационная заглушка в памяти вкладки. Реальную авторизацию подключить в лабораторной №9.
-
-Это не сетевой ответ настоящего backend; адаптер можно заменить реализацией `api/`, сохранив контракты хуков и формы.
-
-## Проверенные сценарии
-
-- Каталог отображается, query-состояние восстанавливается при прямом открытии URL.
-- Прямой адрес книги отображает детали; отсутствующая книга и неизвестный путь показывают 404.
-- Пустая форма отображает клиентские ошибки и связывает их с полями.
-- Тестовый `422` подсвечивает конкретные поля; повторное название даёт `409` на поле названия.
-- Создание и редактирование сохраняются и переводят на детали.
-- Wishlist перенаправляет на `/login` до входа; демонстрационный вход возвращает на защищённую страницу.
-- Мобильная ширина 390 px проверена: горизонтального переполнения нет, каталог и навигация перестраиваются.
-- `npm run lint` проходит без замечаний; `npm run build` проходит. Rollup сообщает только о расположении аннотаций `@__PURE__` в исходниках Zod.
-
-## Ветки лабораторной
-
-- `lab-6a/hooks` — API-адаптер, хуки и контексты.
-- `lab-6b/router-forms` — маршруты, страницы, фильтры URL и формы.
-- `lab-7/api` — FastAPI REST API книг и авторов, контракты Pydantic,
-  in-memory repositories, CRUD, фильтрация, пагинация и OpenAPI.
-
-## Лабораторная №7: Backend API
-
-API запускается отдельно от React-клиента. Требуется Python 3.11+.
-
-```bash
+```powershell
+docker compose up -d db
 python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
+.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+$env:DATABASE_URL = "postgresql+psycopg://booknest:booknest@localhost:5432/booknest"
+$env:SQL_ECHO = "true"  # optional SQL statement logging
+alembic upgrade head
+Get-Content db\seed.sql | docker compose exec -T db psql -U booknest -d booknest
 uvicorn app.main:app --reload
 ```
 
-- Swagger UI: `http://127.0.0.1:8000/docs`; ReDoc: `/redoc`.
-- Проверка: `http://127.0.0.1:8000/health`.
-- Контракт: [`docs/openapi.json`](docs/openapi.json); спецификация: [`docs/api-design.md`](docs/api-design.md).
-- Коллекция запросов и сценарии демонстрации: [`docs/lab7/README.md`](docs/lab7/README.md) и [`docs/lab7/booknest-api.postman_collection.json`](docs/lab7/booknest-api.postman_collection.json).
-- Команды проверок: `pytest -q`, `ruff check app tests scripts`.
-- Перегенерация OpenAPI: `python scripts/export_openapi.py`.
+Swagger UI: <http://127.0.0.1:8000/docs>, health: <http://127.0.0.1:8000/health>.
+The backend reads `DATABASE_URL` from the environment. Do not commit a real password or `.env`.
 
-Хранилище лабораторной №7 in-memory: оно заполняется двумя демонстрационными
-авторами и книгами на старте и сбрасывается при перезапуске. React-клиент из ЛР6
-сохраняет собственный адаптер Open Library/localStorage и пока не подключён к API;
-это соответствует условию ЛР7, где клиент не требуется подключать.
+## Lab 8 implementation
 
-Рабочая ветка для React части — `lab-6b/router-forms`; backend разработан отдельно
-в `lab-7/api`.
+- `db/schema.sql`, `db/seed.sql`, `db/queries.sql` and `db/invalid_inserts.sql` implement the SQL
+  part. See [db/README.md](db/README.md) for the ER diagram, table contracts, ON DELETE choices,
+  twelve reports, constraint scenarios, and `EXPLAIN ANALYZE` steps.
+- `app/models.py` maps authors, books, genres, the composite `book_genres` link, users, 1:1
+  profiles, and loans. Inventory is stored as total/available copy counts; the Lab 7 boolean
+  `available` remains in the public API representation.
+- `migrations/versions/` contains two revisions. Schema changes are applied by Alembic; application
+  startup never calls `Base.metadata.create_all()`.
+- Requests use one `get_db` session with `expire_on_commit=False`. Routers call `services/`; services
+  contain domain checks and transactions; SQL statements live in `repositories/`.
+- Search, filtering, ordering and pagination run in SQL. List relationships use `selectinload`;
+  `tests/test_api.py` checks that a book list uses a bounded number of SELECT statements.
+- `POST /api/v1/loans` reserves a copy through a conditional inventory update and inserts the loan
+  in the same transaction. A missing book/reader returns 404; a fully checked-out book returns 409.
+- `tests/` uses isolated SQLite databases for API contracts and migration upgrade/downgrade checks.
+  The SQL deliverables themselves target PostgreSQL.
+
+## Checks
+
+```powershell
+ruff check app migrations tests scripts
+pytest -q
+python scripts/export_openapi.py
+```
+
+Use a PostgreSQL database for the Lab 8 seed and SQL reports. The small SQLite test database is only
+for fast contract and migration checks; it is not a replacement for PostgreSQL acceptance checks.
+
+## Earlier labs
+
+- Lab 6 React branches: `lab-6a/hooks`, `lab-6b/router-forms`.
+- Lab 7 in-memory API branch: `lab-7/api`.
+- Lab 8 branches: `lab-8a/schema`, `lab-8b/orm`.

@@ -1,8 +1,15 @@
 """Schemas shared by API resources."""
 
+from datetime import datetime
 from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class ReadSchema(BaseModel):
+    """Base config for response models."""
+
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
 
 
 class PageParams(BaseModel):
@@ -36,7 +43,19 @@ class ErrorResponse(BaseModel):
     error: ErrorDetail
 
 
-class ReadSchema(BaseModel):
-    """Base config for response models."""
+class LoanCreate(ReadSchema):
+    """Payload used to check out one copy of a book."""
 
-    model_config = ConfigDict(from_attributes=True, extra="ignore")
+    book_id: int = Field(gt=0, examples=[1])
+    user_id: int = Field(gt=0, examples=[1])
+
+
+class LoanRead(ReadSchema):
+    """Public representation of a newly created loan."""
+
+    id: int
+    book_id: int
+    user_id: int
+    loaned_at: datetime
+    due_at: datetime
+    returned_at: datetime | None

@@ -72,15 +72,19 @@ GROUP BY a.id ORDER BY loan_count DESC, a.name;
 
 -- Index evidence procedure: run each EXPLAIN ANALYZE on the seed database before
 -- and after creating the named index. EXPLAIN ANALYZE executes the SELECT.
--- Before: DROP INDEX IF EXISTS ix_books_author_year;
+DROP INDEX IF EXISTS ix_books_author_year;
+ANALYZE books;
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, title, published_year FROM books
 WHERE author_id = 2 ORDER BY published_year DESC LIMIT 10;
--- After: CREATE INDEX ix_books_author_year ON books (author_id, published_year DESC);
+CREATE INDEX ix_books_author_year ON books (author_id, published_year DESC);
+ANALYZE books;
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, title, published_year FROM books
 WHERE author_id = 2 ORDER BY published_year DESC LIMIT 10;
--- Before: DROP INDEX IF EXISTS ix_loans_overdue;
+DROP INDEX IF EXISTS ix_loans_overdue;
+ANALYZE loans;
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, book_id, user_id, due_at FROM loans
 WHERE returned_at IS NULL AND due_at < now() ORDER BY due_at;
--- After: CREATE INDEX ix_loans_overdue ON loans (due_at, user_id) WHERE returned_at IS NULL;
+CREATE INDEX ix_loans_overdue ON loans (due_at, user_id) WHERE returned_at IS NULL;
+ANALYZE loans;
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, book_id, user_id, due_at FROM loans
 WHERE returned_at IS NULL AND due_at < now() ORDER BY due_at;

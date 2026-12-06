@@ -1,16 +1,22 @@
-"""Application configuration."""
+"""Typed environment-backed application settings."""
 
-import os
-from dataclasses import dataclass
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-@dataclass(frozen=True, slots=True)
-class Settings:
-    """Small environment-backed settings object without extra dependencies."""
+class Settings(BaseSettings):
+    """Runtime configuration; secrets and database URLs stay outside source control."""
 
-    title: str = os.getenv("BOOKNEST_TITLE", "BookNest API")
-    version: str = os.getenv("BOOKNEST_VERSION", "1.0.0")
+    title: str = "BookNest API"
+    version: str = "1.0.0"
     api_prefix: str = "/api/v1"
+    database_url: str = Field(
+        default="postgresql+psycopg://localhost:5432/booknest",
+        validation_alias="DATABASE_URL",
+    )
+    sql_echo: bool = Field(default=False, validation_alias="SQL_ECHO")
+
+    model_config = SettingsConfigDict(extra="ignore")
 
 
 settings = Settings()

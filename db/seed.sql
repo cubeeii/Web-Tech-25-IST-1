@@ -73,3 +73,8 @@ SELECT n, ((n - 1) % 10) + 1,
                      ELSE interval '10 days' END),
        CASE WHEN n BETWEEN 1 AND 6 THEN now() - interval '5 days' ELSE NULL END
 FROM generate_series(1, 20) AS n;
+
+-- Reconcile inventory with currently outstanding loans after creating all history rows.
+UPDATE books AS b SET available_copies = b.total_copies - (
+    SELECT count(*) FROM loans AS l WHERE l.book_id = b.id AND l.returned_at IS NULL
+);

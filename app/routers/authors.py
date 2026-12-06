@@ -5,16 +5,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.core.pagination import get_pagination
-from app.repositories.authors import AuthorRepository
-from app.repositories.books import BookRepository
-from app.repositories.dependencies import get_author_repository, get_book_repository
+from app.repositories.dependencies import get_author_service, get_book_service
 from app.schemas.authors import AuthorCreate, AuthorPage, AuthorRead, AuthorUpdate
 from app.schemas.books import BookRead
 from app.schemas.common import ErrorResponse, PageParams
+from app.services.authors import AuthorService
+from app.services.books import BookService
 
 router = APIRouter(prefix="/authors", tags=["authors"])
-AuthorRepo = Annotated[AuthorRepository, Depends(get_author_repository)]
-BookRepo = Annotated[BookRepository, Depends(get_book_repository)]
+AuthorRepo = Annotated[AuthorService, Depends(get_author_service)]
+BookRepo = Annotated[BookService, Depends(get_book_service)]
 Pagination = Annotated[PageParams, Depends(get_pagination)]
 NOT_FOUND = {"model": ErrorResponse, "description": "Author not found"}
 CONFLICT = {"model": ErrorResponse, "description": "Duplicate author or author still has books"}

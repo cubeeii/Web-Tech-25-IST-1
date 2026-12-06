@@ -5,6 +5,8 @@ outputs/
 *.tsbuildinfo
 coverage/
 .venv/
+.env
+*.db
 __pycache__/
 *.py[cod]
 .pytest_cache/

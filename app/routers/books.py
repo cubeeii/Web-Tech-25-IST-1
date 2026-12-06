@@ -5,13 +5,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.core.pagination import get_pagination
-from app.repositories.books import BookRepository
-from app.repositories.dependencies import get_book_repository
+from app.repositories.dependencies import get_book_service
 from app.schemas.books import BookCreate, BookPage, BookRead, BookUpdate, Genre, Sort
 from app.schemas.common import ErrorResponse, PageParams
+from app.services.books import BookService
 
 router = APIRouter(prefix="/books", tags=["books"])
-BookRepo = Annotated[BookRepository, Depends(get_book_repository)]
+BookRepo = Annotated[BookService, Depends(get_book_service)]
 Pagination = Annotated[PageParams, Depends(get_pagination)]
 ERROR_RESPONSES = {
     404: {"model": ErrorResponse, "description": "Book or referenced author not found"},
