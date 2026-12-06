@@ -1,6 +1,7 @@
 import type { Book } from '../types';
 import { Badge } from './Badge';
 import { Button } from './Button';
+import { Link } from 'react-router-dom';
 
 export interface BookCardProps {
   book: Book;
@@ -9,9 +10,7 @@ export interface BookCardProps {
 }
 
 export function BookCard({ book, isWishlisted, onToggleWishlist }: BookCardProps) {
-  const detailsUrl = book.workKey
-    ? `/?work=${encodeURIComponent(book.workKey)}`
-    : `/?id=${encodeURIComponent(book.id)}`;
+  const detailsUrl = `/books/${encodeURIComponent(book.workKey?.replace('/works/', '') ?? book.id)}`;
 
   return (
     <article className="book-card">
@@ -39,7 +38,7 @@ export function BookCard({ book, isWishlisted, onToggleWishlist }: BookCardProps
             {book.available ? 'В наличии' : 'Выдана'}
           </Badge>}
       </p>
-      <a className="book-card__details" href={detailsUrl}>Подробнее о книге</a>
+      <Link className="book-card__details" to={detailsUrl}>Подробнее о книге</Link>
       <Button
         aria-pressed={isWishlisted}
         className="wishlist-btn"

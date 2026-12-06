@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { getBookDetails } from '../api/books';
+import { ApiError } from '../api/client';
 import type { Book, OpenLibraryWork, RequestStatus } from '../types';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 import { ErrorBox } from './ErrorBox';
 import { Spinner } from './Spinner';
+import { Link } from 'react-router-dom';
 
 export interface BookDetailsPageProps {
   book: Book | null;
@@ -59,6 +61,10 @@ export function BookDetailsPage({
         setStatus('success');
       } catch (caughtError) {
         if (controller.signal.aborted) return;
+        if (caughtError instanceof ApiError && caughtError.status === 404) {
+          setStatus('empty');
+          return;
+        }
         setError(caughtError instanceof Error ? caughtError.message : 'Не удалось загрузить книгу.');
         setStatus('error');
       }
@@ -93,6 +99,7 @@ export function BookDetailsPage({
         </p>
         {workKey && <a href={details.externalUrl} rel="noopener noreferrer" target="_blank">Открыть на Open Library</a>}
         {editionCount !== null && <p>Изданий: {editionCount}</p>}
+        {details.source === 'local' && <Link to={`/books/${details.id}/edit`}>Редактировать книгу</Link>}
         <Button aria-pressed={isWishlisted} onClick={() => onToggleWishlist(details)} type="button">
           {isWishlisted ? 'Убрать из списка' : 'Хочу прочитать'}
         </Button>
