@@ -1,87 +1,89 @@
-"""Author persistence and query operations."""
+"""SQL-only author persistence and query operations."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from app.core.errors import ApiError
-from app.repositories.store import InMemoryStore
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import Author, Book
 from app.schemas.authors import AuthorCreate, AuthorUpdate
 from app.schemas.common import PageParams
 
 
 class AuthorRepository:
-    """Repository backed by the same injected store as books."""
+    """Execute author persistence statements without business decisions."""
 
-    def __init__(self, store: InMemoryStore) -> None:
-        self._store = store
+    def __init__(self, session: Session) -> None:
+        self._session = session
 
     def list(self, pagination: PageParams, q: str | None) -> dict[str, Any]:
-        authors = list(self._store.authors.values())
+        """Search and paginate author rows in SQL."""
+
+        statement = select(Author)
+        count_statement = select(func.count(Author.id))
         if q:
-            needle = q.casefold().strip()
-            authors = [author for author in authors if needle in author["name"].casefold()]
-        authors.sort(key=lambda author: author["name"].casefold())
-        total = len(authors)
-        start = (pagination.page - 1) * pagination.size
+            condition = Author.name.ilike(f"%{q.strip()}%")
+            statement = statement.where(condition)
+            count_statement = count_statement.where(condition)
+        total = int(self._session.scalar(count_statement) or 0)
+        items = self._session.scalars(
+            statement.order_by(Author.name, Author.id)
+            .offset((pagination.page - 1) * pagination.size)
+            .limit(pagination.size)
+        ).all()
         return {
-            "items": authors[start : start + pagination.size],
+            "items": [self.to_dict(author) for author in items],
             "total": total,
             "page": pagination.page,
             "size": pagination.size,
         }
 
-    def get(self, author_id: int) -> dict[str, Any]:
-        author = self._store.authors.get(author_id)
-        if author is None:
-            raise ApiError(404, "author_not_found", f"Author {author_id} was not found")
+    def get(self, author_id: int) -> Author | None:
+        """Load a single author row."""
+
+        return self._session.get(Author, author_id)
+
+    def name_exists(self, name: str) -> bool:
+        """Return whether a normalized author name is already in use."""
+
+        statement = select(Author.id).where(func.lower(Author.name) == name.casefold()).limit(1)
+        return self._session.scalar(statement) is not None
+
+    def create(self, payload: AuthorCreate) -> Author:
+        """Add a new author row to the request transaction."""
+
+        author = Author(**payload.model_dump())
+        self._session.add(author)
+        self._session.flush()
         return author
 
-    def create(self, payload: AuthorCreate) -> dict[str, Any]:
-        with self._store.lock:
-            if self._name_exists(payload.name):
-                raise ApiError(
-                    409,
-                    "duplicate_author",
-                    "An author with this name already exists",
-                    {"field": "name", "name": payload.name},
-                )
-            author_id = self._store.next_author_id
-            self._store.next_author_id += 1
-            author = {"id": author_id, **payload.model_dump(), "internal_revision": 1}
-            self._store.authors[author_id] = author
-            return author
+    def update(self, author: Author, changes: dict[str, Any]) -> Author:
+        """Apply the already validated partial update."""
 
-    def update(self, author_id: int, payload: AuthorUpdate) -> dict[str, Any]:
-        with self._store.lock:
-            author = self.get(author_id)
-            changes = payload.model_dump(exclude_unset=True)
-            if "name" in changes and self._name_exists(changes["name"], excluding_id=author_id):
-                raise ApiError(
-                    409,
-                    "duplicate_author",
-                    "An author with this name already exists",
-                    {"field": "name", "name": changes["name"]},
-                )
-            author.update(changes)
-            author["internal_revision"] += 1
-            return author
+        for field, value in changes.items():
+            setattr(author, field, value)
+        self._session.flush()
+        return author
 
-    def delete(self, author_id: int) -> None:
-        with self._store.lock:
-            self.get(author_id)
-            if any(book["author_id"] == author_id for book in self._store.books.values()):
-                raise ApiError(
-                    409,
-                    "author_has_books",
-                    "Delete or reassign this author's books first",
-                    {"field": "id", "author_id": author_id},
-                )
-            del self._store.authors[author_id]
+    def delete(self, author: Author) -> None:
+        """Stage deletion; author/book conflicts are checked by the service."""
 
-    def _name_exists(self, name: str, excluding_id: int | None = None) -> bool:
-        normalized = name.casefold()
-        return any(
-            author["name"].casefold() == normalized and author["id"] != excluding_id
-            for author in self._store.authors.values()
-        )
+        self._session.delete(author)
+
+    def has_books(self, author_id: int) -> bool:
+        """Return whether the author has catalog titles."""
+
+        statement = select(Book.id).where(Book.author_id == author_id).limit(1)
+        return self._session.scalar(statement) is not None
+
+    @staticmethod
+    def to_dict(author: Author) -> dict[str, Any]:
+        return {
+            "id": author.id,
+            "name": author.name,
+            "biography": author.biography,
+            "birth_year": author.birth_year,
+            "nationality": author.nationality,
+        }

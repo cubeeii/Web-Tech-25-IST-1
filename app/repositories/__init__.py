@@ -1,1 +1,1 @@
-"""In-memory repositories and dependency providers."""
+"""SQLAlchemy repositories and service dependency providers."""
