@@ -32,6 +32,8 @@ export interface LocalBookRecord {
   rating: number;
   available: boolean;
   cover?: string;
+  isbn?: string;
+  pages?: number;
 }
 
 export interface BookFilters {
