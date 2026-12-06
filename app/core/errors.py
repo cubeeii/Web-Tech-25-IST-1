@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 class ApiError(Exception):
@@ -59,4 +60,21 @@ async def validation_error_handler(_: Request, exc: RequestValidationError) -> J
                 "details": {"fields": details},
             }
         },
+    )
+
+
+async def http_error_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """Keep framework and authorization failures in the public error envelope."""
+
+    code = {
+        401: "unauthorized",
+        403: "forbidden",
+        404: "not_found",
+        405: "method_not_allowed",
+    }.get(exc.status_code, "http_error")
+    message = exc.detail if isinstance(exc.detail, str) else "Request could not be completed"
+    return JSONResponse(
+        status_code=exc.status_code,
+        headers=exc.headers,
+        content={"error": {"code": code, "message": message, "details": {}}},
     )

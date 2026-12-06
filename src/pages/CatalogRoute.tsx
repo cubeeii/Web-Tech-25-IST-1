@@ -7,11 +7,13 @@ import { useCatalogSearch } from '../lib/useCatalogSearch';
 import { useWishlist } from '../lib/useWishlist';
 import type { BookFilters, Genre, SortOption } from '../types';
 import { useBooks } from '../features/books/hooks/useBooks';
+import { useAuth } from '../app/contextHooks';
 
 const localBooks = initialBooks.map(toLocalBook);
 
 export function CatalogRoute() {
   const [params, setParams] = useSearchParams();
+  const { user } = useAuth();
   const rawGenre = params.get('genre') ?? '';
   const rawSort = params.get('sort') ?? 'title';
   const filters: BookFilters = {
@@ -39,5 +41,5 @@ export function CatalogRoute() {
     setParams(next);
   };
   const reset = () => setParams({});
-  return <><div className="catalog-actions"><Link className="btn" to="/books/new">Добавить книгу</Link></div><CatalogPage filters={filters} localBooks={localResults} onFiltersChange={updateFilters} onPageChange={(nextPage) => setParams((current) => { const next = new URLSearchParams(current); next.set('page', String(nextPage)); return next; })} onResetFilters={reset} onToggleWishlist={wishlist.toggle} page={page} search={search} wishlistBooks={wishlist.books} wishlistIds={wishlist.ids} /></>;
+  return <>{user?.role === 'librarian' && <div className="catalog-actions"><Link className="btn" to="/books/new">Добавить книгу</Link></div>}<CatalogPage filters={filters} localBooks={localResults} onFiltersChange={updateFilters} onPageChange={(nextPage) => setParams((current) => { const next = new URLSearchParams(current); next.set('page', String(nextPage)); return next; })} onResetFilters={reset} onToggleWishlist={wishlist.toggle} page={page} search={search} wishlistBooks={wishlist.books} wishlistIds={wishlist.ids} /></>;
 }
