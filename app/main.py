@@ -6,28 +6,34 @@ from fastapi.exceptions import RequestValidationError
 from app.config import settings
 from app.core.errors import ApiError, api_error_handler, validation_error_handler
 from app.core.middleware import request_timing_middleware
-from app.repositories.authors import AuthorRepository
-from app.repositories.books import BookRepository
-from app.repositories.store import InMemoryStore
-from app.routers import authors, books
+from app.db import SessionFactory, build_session_factory
+from app.routers import authors, books, loans
 
 
-def create_app(store: InMemoryStore | None = None) -> FastAPI:
-    """Build an isolated FastAPI application, optionally with a test store."""
+def create_app(
+    session_factory: SessionFactory | None = None,
+    database_url: str | None = None,
+) -> FastAPI:
+    """Build the PostgreSQL-backed API with an injectable factory for isolated tests."""
 
+    engine = None
+    if session_factory is None:
+        engine, session_factory = build_session_factory(database_url)
     application = FastAPI(
         title=settings.title,
         version=settings.version,
-        description="In-memory REST API for the BookNest books and authors catalog.",
+        description="PostgreSQL-backed REST API for the BookNest books, authors and loans catalog.",
     )
-    application.state.store = store or InMemoryStore.seeded()
-    application.state.book_repository = BookRepository(application.state.store)
-    application.state.author_repository = AuthorRepository(application.state.store)
+    application.state.database_engine = engine
+    application.state.session_factory = session_factory
     application.middleware("http")(request_timing_middleware)
     application.add_exception_handler(ApiError, api_error_handler)
     application.add_exception_handler(RequestValidationError, validation_error_handler)
     application.include_router(books.router, prefix=settings.api_prefix)
     application.include_router(authors.router, prefix=settings.api_prefix)
+    application.include_router(loans.router, prefix=settings.api_prefix)
+    if engine is not None:
+        application.add_event_handler("shutdown", engine.dispose)
 
     @application.get(
         "/health",

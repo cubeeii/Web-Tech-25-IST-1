@@ -1,18 +1,32 @@
-"""FastAPI dependencies for request-scoped repository access."""
+"""FastAPI providers for request-scoped business services."""
 
-from fastapi import Request
+from typing import Annotated
 
-from app.repositories.authors import AuthorRepository
-from app.repositories.books import BookRepository
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.services.authors import AuthorService
+from app.services.books import BookService
+from app.services.loans import LoanService
 
 
-def get_book_repository(request: Request) -> BookRepository:
-    """Return the book repository for this application instance."""
-
-    return request.app.state.book_repository
+DatabaseSession = Annotated[Session, Depends(get_db)]
 
 
-def get_author_repository(request: Request) -> AuthorRepository:
-    """Return the author repository for this application instance."""
+def get_book_service(session: DatabaseSession) -> BookService:
+    """Build the book service around this request's database session."""
 
-    return request.app.state.author_repository
+    return BookService(session)
+
+
+def get_author_service(session: DatabaseSession) -> AuthorService:
+    """Build the author service around this request's database session."""
+
+    return AuthorService(session)
+
+
+def get_loan_service(session: DatabaseSession) -> LoanService:
+    """Build the loan service around this request's database session."""
+
+    return LoanService(session)
