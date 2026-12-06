@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { AppProviders } from './app/AppProviders';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
@@ -12,6 +13,6 @@ if (!rootElement) throw new Error('Не найден корневой элеме
 
 createRoot(rootElement).render(
   <React.StrictMode>
-    <App />
+    <AppProviders><App /></AppProviders>
   </React.StrictMode>
 );
