@@ -1,5 +1,6 @@
 """SQLite-backed isolated API fixtures for fast contract and query-count tests."""
 
+import os
 from collections.abc import Iterator
 from typing import Any
 
@@ -9,8 +10,11 @@ from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.main import create_app
-from app.models import Author, Base, Book, BookGenre, Genre, User
+os.environ.setdefault("SECRET_KEY", "test-only-key-not-for-production-0123456789")
+
+from app.core.security import hash_password  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.models import Author, Base, Book, BookGenre, Genre, User  # noqa: E402
 
 TestDatabase = tuple[Engine, sessionmaker[Session]]
 
@@ -38,8 +42,28 @@ def database() -> Iterator[TestDatabase]:
         leguin = Author(name="Ursula K. Le Guin", biography="Novelist", birth_year=1929)
         technology = Genre(slug="technology", name="Technology")
         fantasy = Genre(slug="fantasy", name="Fantasy")
-        user = User(email="reader@example.test", full_name="Alex Reader")
-        session.add_all([martin, leguin, technology, fantasy, user])
+        member = User(
+            email="reader@example.test",
+            full_name="Alex Reader",
+            password_hash=hash_password("Member1234"),
+            role="member",
+            is_active=True,
+        )
+        second_member = User(
+            email="other@example.test",
+            full_name="Jordan Reader",
+            password_hash=hash_password("Member1234"),
+            role="member",
+            is_active=True,
+        )
+        librarian = User(
+            email="librarian@example.test",
+            full_name="Sam Librarian",
+            password_hash=hash_password("Library1234"),
+            role="librarian",
+            is_active=True,
+        )
+        session.add_all([martin, leguin, technology, fantasy, member, second_member, librarian])
         session.flush()
         clean_code = Book(
             author_id=martin.id,
@@ -75,3 +99,30 @@ def client(database: TestDatabase) -> Iterator[TestClient]:
     _, factory = database
     with TestClient(create_app(session_factory=factory)) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def member_headers(client: TestClient) -> dict[str, str]:
+    response = client.post(
+        "/api/v1/auth/token",
+        data={"username": "reader@example.test", "password": "Member1234"},
+    )
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def second_member_headers(client: TestClient) -> dict[str, str]:
+    response = client.post(
+        "/api/v1/auth/token",
+        data={"username": "other@example.test", "password": "Member1234"},
+    )
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def librarian_headers(client: TestClient) -> dict[str, str]:
+    response = client.post(
+        "/api/v1/auth/token",
+        data={"username": "librarian@example.test", "password": "Library1234"},
+    )
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}

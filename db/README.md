@@ -82,6 +82,7 @@ ANALYZE loans;
 
 ```powershell
 $env:DATABASE_URL = "postgresql+psycopg://booknest:booknest@localhost:5432/booknest"
+Copy-Item .env.example .env  # one time; replace SECRET_KEY with a random value
 python -m pip install -r requirements.txt
 alembic upgrade head
 psql -h localhost -U booknest -d booknest -v ON_ERROR_STOP=1 -f db/seed.sql

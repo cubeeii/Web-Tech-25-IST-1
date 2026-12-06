@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import Book, Loan, User
 
@@ -47,3 +47,39 @@ class LoanRepository:
         self._session.add(loan)
         self._session.flush()
         return loan
+
+    def get(self, loan_id: int) -> Loan | None:
+        return self._session.scalar(
+            select(Loan)
+            .options(selectinload(Loan.book), selectinload(Loan.user))
+            .where(Loan.id == loan_id)
+        )
+
+    def list(self) -> list[Loan]:
+        statement = select(Loan).options(selectinload(Loan.book), selectinload(Loan.user))
+        return list(self._session.scalars(statement.order_by(Loan.id.desc())).all())
+
+    def list_for_user(self, user_id: int) -> list[Loan]:
+        statement = (
+            select(Loan)
+            .options(selectinload(Loan.book), selectinload(Loan.user))
+            .where(Loan.user_id == user_id)
+            .order_by(Loan.id.desc())
+        )
+        return list(self._session.scalars(statement).all())
+
+    def mark_returned(self, loan_id: int, returned_at: datetime) -> int | None:
+        result = self._session.execute(
+            update(Loan)
+            .where(Loan.id == loan_id, Loan.returned_at.is_(None))
+            .values(returned_at=returned_at)
+            .returning(Loan.book_id)
+        )
+        return result.scalar_one_or_none()
+
+    def increment_available(self, book_id: int) -> None:
+        self._session.execute(
+            update(Book)
+            .where(Book.id == book_id, Book.available_copies < Book.total_copies)
+            .values(available_copies=Book.available_copies + 1)
+        )

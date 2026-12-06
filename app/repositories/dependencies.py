@@ -6,6 +6,7 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.services.auth import AuthService
 from app.services.authors import AuthorService
 from app.services.books import BookService
 from app.services.loans import LoanService
@@ -30,3 +31,9 @@ def get_loan_service(session: DatabaseSession) -> LoanService:
     """Build the loan service around this request's database session."""
 
     return LoanService(session)
+
+
+def get_auth_service(session: DatabaseSession) -> AuthService:
+    """Build the authentication service around the request's database session."""
+
+    return AuthService(session)
