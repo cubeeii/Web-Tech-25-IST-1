@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { searchBooks } from '../api/books';
+import { useDebounce } from '../shared/hooks/useDebounce';
 import type { Book, Genre, RequestStatus } from '../types';
 
 const SUBJECTS: Record<Genre, string> = {
@@ -19,6 +20,7 @@ export interface CatalogSearchResult {
 }
 
 export function useCatalogSearch(query: string, genre: Genre | '', page: number): CatalogSearchResult {
+  const debouncedQuery = useDebounce(query, 300);
   const [books, setBooks] = useState<Book[]>([]);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState<RequestStatus>('idle');
@@ -26,7 +28,7 @@ export function useCatalogSearch(query: string, genre: Genre | '', page: number)
   const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
-    const normalizedQuery = query.trim();
+    const normalizedQuery = debouncedQuery.trim();
     if (!normalizedQuery) {
       setBooks([]);
       setTotal(0);
@@ -38,8 +40,7 @@ export function useCatalogSearch(query: string, genre: Genre | '', page: number)
     setStatus('loading');
     setError(null);
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      const load = async (): Promise<void> => {
+    const load = async (): Promise<void> => {
         try {
           const result = await searchBooks(
             normalizedQuery,
@@ -77,16 +78,11 @@ export function useCatalogSearch(query: string, genre: Genre | '', page: number)
           setError(caughtError instanceof Error ? caughtError.message : 'Не удалось загрузить книги.');
           setStatus('error');
         }
-      };
-
-      void load();
-    }, 300);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
     };
-  }, [genre, page, query, retryToken]);
+
+    void load();
+    return () => controller.abort();
+  }, [debouncedQuery, genre, page, retryToken]);
 
   return {
     books,
