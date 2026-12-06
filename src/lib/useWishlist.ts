@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { Book } from '../types';
 
 function isBook(value: unknown): value is Book {
@@ -33,23 +33,54 @@ export interface WishlistState {
   toggle: (book: Book) => void;
 }
 
+let wishlistStore: Book[] | null = null;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getWishlistSnapshot(): Book[] {
+  return wishlistStore ?? [];
+}
+
+function updateWishlist(next: Book[]): void {
+  wishlistStore = next;
+  try {
+    localStorage.setItem('booknest_wishlist', JSON.stringify(next));
+  } catch (error) {
+    console.error('Не удалось сохранить список желаемого:', error);
+  }
+  listeners.forEach((listener) => listener());
+}
+
 export function useWishlist(localBooks: Book[]): WishlistState {
-  const [books, setBooks] = useState(() => readWishlist(localBooks));
+  if (wishlistStore === null) wishlistStore = readWishlist(localBooks);
+  const books = useSyncExternalStore(subscribe, getWishlistSnapshot, getWishlistSnapshot);
   const ids = useMemo(() => books.map((book) => book.id), [books]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('booknest_wishlist', JSON.stringify(books));
-    } catch (error) {
-      console.error('Не удалось сохранить список желаемого:', error);
-    }
-  }, [books]);
+    const syncStorage = (event: StorageEvent) => {
+      if (event.key !== 'booknest_wishlist') return;
+      try {
+        const stored: unknown = JSON.parse(event.newValue ?? '[]');
+        if (Array.isArray(stored)) {
+          wishlistStore = stored.filter(isBook);
+          listeners.forEach((listener) => listener());
+        }
+      } catch { /* Ignore malformed external storage updates. */ }
+    };
+    window.addEventListener('storage', syncStorage);
+    return () => window.removeEventListener('storage', syncStorage);
+  }, []);
 
-  const toggle = (book: Book) => {
-    setBooks((current) => current.some((item) => item.id === book.id)
+  const toggle = useCallback((book: Book) => {
+    const current = getWishlistSnapshot();
+    updateWishlist(current.some((item) => item.id === book.id)
       ? current.filter((item) => item.id !== book.id)
       : [...current, book]);
-  };
+  }, []);
 
   return { books, ids, toggle };
 }
